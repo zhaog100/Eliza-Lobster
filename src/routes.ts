@@ -6,7 +6,8 @@ import {
   getTasksByDifficulty
 } from "./tasks";
 import { sendSol, sendUsdc, validateWallet } from "./solanaPayout";
-import { ApiResponse, Bounty } from "./types";
+import { SATPClient, VerifyResult } from "./satp";
+import { ApiResponse, Bounty, SATPStatus } from "./types";
 
 const router = express.Router();
 
@@ -245,5 +246,106 @@ router.get("/bounties/:userId", (req: Request, res: Response) => {
     });
   }
 });
+
+// ── SATP (Solana Agent Trust Protocol) routes ──────────────────────
+
+const satpClient = SATPClient.fromEnv();
+
+/**
+ * GET /api/satp/status - Check SATP integration status
+ */
+router.get("/satp/status", async (_req: Request, res: Response) => {
+  if (!satpClient) {
+    return res.json({
+      success: true,
+      data: {
+        enabled: false,
+        agentVerified: false,
+        onChainVerified: false,
+        trustScore: null,
+        agentWallet: null,
+      } satisfies SATPStatus,
+      timestamp: new Date(),
+    });
+  }
+
+  try {
+    const profile = await satpClient.getAgentProfile();
+    res.json({
+      success: true,
+      data: {
+        enabled: true,
+        agentVerified: profile.verified,
+        onChainVerified: profile.onChainVerified,
+        trustScore: profile.trustScore,
+        agentWallet: profile.wallet,
+      } satisfies SATPStatus,
+      timestamp: new Date(),
+    });
+  } catch {
+    res.json({
+      success: true,
+      data: {
+        enabled: true,
+        agentVerified: false,
+        onChainVerified: false,
+        trustScore: null,
+        agentWallet: process.env.SATP_AGENT_WALLET || null,
+      } satisfies SATPStatus,
+      timestamp: new Date(),
+    });
+  }
+});
+
+/**
+ * GET /api/satp/agent/:wallet - Verify any agent's identity (for bounty hunters)
+ */
+router.get("/satp/agent/:wallet", async (req: Request, res: Response) => {
+  if (!satpClient) {
+    return res.status(503).json({
+      success: false,
+      error: "SATP integration not configured",
+      timestamp: new Date(),
+    });
+  }
+  const { wallet } = req.params;
+  const result: VerifyResult = await satpClient.verifyAgent(wallet);
+  res.json({ success: true, data: result, timestamp: new Date() });
+});
+
+/**
+ * GET /api/satp/payments - Agent's on-chain payment history
+ */
+router.get("/satp/payments", async (req: Request, res: Response) => {
+  if (!satpClient) {
+    return res.status(503).json({
+      success: false,
+      error: "SATP integration not configured",
+      timestamp: new Date(),
+    });
+  }
+  const limit = parseInt(req.query.limit as string) || 20;
+  const payments = await satpClient.getPaymentHistory(limit);
+  res.json({ success: true, data: payments, timestamp: new Date() });
+});
+
+/**
+ * GET /api/satp/worker/:wallet - Check worker reputation
+ */
+router.get("/satp/worker/:wallet", async (req: Request, res: Response) => {
+  if (!satpClient) {
+    return res.status(503).json({
+      success: false,
+      error: "SATP integration not configured",
+      timestamp: new Date(),
+    });
+  }
+  const { wallet } = req.params;
+  const reputation = await satpClient.checkWorkerReputation(wallet);
+  res.json({ success: true, data: reputation, timestamp: new Date() });
+});
+
+// Export satpClient so index.ts can log the status at startup
+export { satpClient };
 
 export default router;

@@ -1,5 +1,6 @@
 import express, { Request, Response, NextFunction } from "express";
 import dotenv from "dotenv";
+import { SATPClient } from "./satp";
 import router from "./routes";
 
 dotenv.config();
@@ -53,4 +54,11 @@ app.listen(PORT, () => {
   console.log(`🦞 Eliza Lobster running on port ${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV || "development"}`);
   console.log(`Health check: http://localhost:${PORT}/health`);
+
+  const satp = SATPClient.fromEnv();
+  if (satp) {
+    console.log(`🔗 SATP integration enabled (wallet: ${process.env.SATP_AGENT_WALLET?.slice(0, 8)}...)`);
+  } else {
+    console.log(`⚠️  SATP integration disabled — set SATP_AGENT_WALLET to enable`);
+  }
 });

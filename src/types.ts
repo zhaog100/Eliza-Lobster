@@ -39,3 +39,13 @@ export interface ApiResponse<T> {
   error?: string;
   timestamp: Date;
 }
+
+// ── SATP (Solana Agent Trust Protocol) types ───────────────────────
+
+export interface SATPStatus {
+  enabled: boolean;
+  agentVerified: boolean;
+  onChainVerified: boolean;
+  trustScore: number | null;
+  agentWallet: string | null;
+}

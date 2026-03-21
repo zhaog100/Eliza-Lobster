@@ -424,3 +424,82 @@ For issues or questions:
 2. Review error messages carefully
 3. Verify wallet addresses with Solscan
 4. Check Solana RPC endpoint status
+
+---
+
+## SATP (Solana Agent Trust Protocol) Endpoints
+
+These endpoints integrate with [AgentFolio](https://agentfolio.bot) to provide verifiable identity, payment history, and worker reputation for the bounty system. SATP is **optional** — endpoints return 503 when not configured.
+
+### GET /api/satp/status
+Check SATP integration status.
+
+**Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "enabled": true,
+    "agentVerified": true,
+    "onChainVerified": true,
+    "trustScore": 78,
+    "agentWallet": "9B5X76QSPSLvz4YEKMHzKjK8n3RQcZhdKCdR4YYScah8"
+  },
+  "timestamp": "2024-03-02T10:00:00Z"
+}
+```
+
+### GET /api/satp/agent/:wallet
+Verify any agent's on-chain identity and trust score. Bounty hunters can use this to check the operator's credibility before accepting work.
+
+**Parameters:**
+- `wallet` (string): Solana wallet address
+
+**Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "success": true,
+    "trustScore": 78,
+    "verified": true,
+    "onChainVerified": true
+  },
+  "timestamp": "2024-03-02T10:00:00Z"
+}
+```
+
+### GET /api/satp/payments?limit=20
+Retrieve on-chain payment history for the agent — proof of past bounty payouts.
+
+**Query Parameters:**
+- `limit` (number, default: 20): Max records to return
+
+### GET /api/satp/worker/:wallet
+Check a worker's (bounty hunter's) reputation before assignment.
+
+**Parameters:**
+- `wallet` (string): Worker's Solana wallet address
+
+**Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "wallet": "WorkerWallet11111111111111111111111111",
+    "trustScore": 65,
+    "bountiesCompleted": 10,
+    "onTimeRate": 0.9,
+    "verified": true
+  }
+}
+```
+
+### SATP Setup
+
+Add to your `.env`:
+```
+SATP_API_URL=https://agentfolio.bot/api
+SATP_AGENT_WALLET=your_solana_wallet_address
+SATP_API_KEY=optional_bearer_token
+```
